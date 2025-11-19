@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajitesh - NEET Prep Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: #e5e7eb;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        
+        body { background-color: var(--bg); color: var(--text); line-height: 1.5; }
+
+        /* Header */
+        header { background: var(--card-bg); padding: 1rem 2rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        .brand h1 { font-size: 1.25rem; color: var(--primary); }
+        .brand span { font-size: 0.875rem; color: var(--text-light); }
+        .header-controls { display: flex; gap: 10px; font-size: 0.9rem; font-weight: 600; }
+
+        /* Layout */
+        .container { display: grid; grid-template-columns: 1fr 350px; gap: 1.5rem; max-width: 1400px; margin: 1.5rem auto; padding: 0 1rem; }
+        
+        /* Responsive */
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; }
+            header { flex-direction: column; gap: 10px; align-items: flex-start; }
+        }
+
+        /* Cards */
+        .card { background: var(--card-bg); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .card h2 { font-size: 1.1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+
+        /* Tracker List */
+        .schedule-item { display: flex; align-items: center; gap: 10px; padding: 0.75rem 0; border-bottom: 1px solid var(--border); transition: background 0.2s; }
+        .schedule-item:hover { background: #f9fafb; }
+        .schedule-item.done { opacity: 0.6; }
+        .schedule-item.done input[type="text"] { text-decoration: line-through; }
+        
+        .time-slot { width: 80px; font-weight: bold; color: var(--text-light); font-size: 0.9rem; }
+        .task-input { flex-grow: 1; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
+        .subject-select { padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; width: 110px; }
+        .duration-input { width: 60px; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; text-align: center; }
+        
+        .checkbox-wrapper input { width: 20px; height: 20px; cursor: pointer; accent-color: var(--success); }
+
+        /* Dashboard Elements */
+        .progress-row { margin-bottom: 1rem; }
+        .progress-label { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 4px; }
+        .progress-bar-bg { background: var(--border); height: 8px; border-radius: 4px; overflow: hidden; }
+        .progress-bar-fill { background: var(--primary); height: 100%; width: 0%; transition: width 0.3s ease; }
+
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+        .stat-box { text-align: center; padding: 0.5rem; background: #f0f9ff; border-radius: 6px; }
+        .stat-val { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+        .stat-lbl { font-size: 0.75rem; color: var(--text-light); text-transform: uppercase; }
+
+        /* Timer */
+        .timer-display { font-size: 2.5rem; font-weight: bold; text-align: center; font-variant-numeric: tabular-nums; margin: 1rem 0; }
+        .timer-controls { display: flex; justify-content: center; gap: 10px; }
+        
+        /* Deadlines */
+        .deadline-item { background: #fffbeb; border: 1px solid #fcd34d; padding: 0.75rem; border-radius: 6px; margin-bottom: 0.5rem; font-size: 0.9rem; }
+        .deadline-days { font-weight: bold; color: var(--warning); }
+
+        /* Buttons */
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; transition: 0.2s; font-size: 0.875rem; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        .btn-outline:hover { background: var(--border); }
+        .btn-sm { padding: 0.25rem 0.5rem; font-size: 0.75rem; }
+        .btn-danger { background: var(--danger); color: white; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 2rem; border-radius: 8px; width: 90%; max-width: 500px; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-size: 0.9rem; font-weight: 600; }
+        .form-group input, .form-group select { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        <h1>Ajitesh — NEET Prep Tracker</h1>
+        <span id="current-date">Loading date...</span>
+    </div>
+    <div class="header-controls">
+        <button class="btn btn-outline" onclick="exporter.copySnippet()">📋 Copy Snapshot</button>
+        <button class="btn btn-outline" onclick="ui.toggleModal('settings-modal')">⚙ Settings/Data</button>
+    </div>
+</header>
+
+<div class="container">
+    
+    <main>
+        <div class="card">
+            <h2>
+                Daily Schedule (Hourly) 
+                <button class="btn btn-sm btn-outline" onclick="app.addSlot()">+ Add Slot</button>
+            </h2>
+            <div id="schedule-list">
+                </div>
+        </div>
+    </main>
+
+    <aside>
+        <div class="card">
+            <h2>Pomodoro Timer</h2>
+            <div class="timer-display" id="timer-display">25:00</div>
+            <div class="timer-controls">
+                <button class="btn btn-primary" onclick="timer.start()">Start</button>
+                <button class="btn btn-outline" onclick="timer.pause()">Pause</button>
+                <button class="btn btn-outline" onclick="timer.reset()">Reset</button>
+            </div>
+            <div style="text-align: center; margin-top: 10px;">
+                <button class="btn btn-sm btn-outline" onclick="timer.setMode(25)">Study (25)</button>
+                <button class="btn btn-sm btn-outline" onclick="timer.setMode(5)">Break (5)</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Today's Summary</h2>
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-val" id="total-hours">0</div>
+                    <div class="stat-lbl">Hours Studied</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val" id="streak-count">0</div>
+                    <div class="stat-lbl">Day Streak</div>
+                </div>
+            </div>
+            <div id="next-task-alert" style="font-size: 0.9rem; color: var(--primary-dark); background: #dbeafe; padding: 0.5rem; border-radius: 4px; text-align: center;">
+                Next: Loading...
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Subject Progress</h2>
+            <div id="progress-container">
+                </div>
+        </div>
+
+        <div class="card">
+            <h2>Weekly Analytics</h2>
+            <canvas id="weeklyChart" width="300" height="200"></canvas>
+        </div>
+
+        <div class="card">
+            <h2>Deadlines & Goals</h2>
+            <div id="deadline-list">
+                </div>
+            <button class="btn btn-sm btn-primary" style="width:100%; margin-top:10px;" onclick="ui.toggleModal('deadline-modal')">+ Add Deadline</button>
+        </div>
+    </aside>
+</div>
+
+<div id="settings-modal" class="modal">
+    <div class="modal-content">
+        <h2>Data Management</h2>
+        <p style="margin-bottom: 1rem; color: var(--text-light);">Manage your local storage data.</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-outline" onclick="exporter.downloadJSON()">Export Backup (JSON)</button>
+            <button class="btn btn-outline" onclick="exporter.downloadCSV()">Export Log (CSV)</button>
+            <label class="btn btn-outline" style="cursor: pointer;">
+                Import JSON <input type="file" onchange="exporter.importJSON(this)" style="display: none;">
+            </label>
+            <button class="btn btn-danger" onclick="app.hardReset()">Reset to Default</button>
+        </div>
+        <button class="btn btn-primary" style="margin-top: 1rem; width: 100%;" onclick="ui.toggleModal('settings-modal')">Close</button>
+    </div>
+</div>
+
+<div id="deadline-modal" class="modal">
+    <div class="modal-content">
+        <h2>Add Deadline</h2>
+        <div class="form-group">
+            <label>Title (e.g. Finish Botany)</label>
+            <input type="text" id="new-deadline-title">
+        </div>
+        <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="new-deadline-date">
+        </div>
+        <button class="btn btn-primary" onclick="app.addDeadline()">Save</button>
+        <button class="btn btn-outline" onclick="ui.toggleModal('deadline-modal')">Cancel</button>
+    </div>
+</div>
+
+<script>
+/**
+ * DATA & STATE MANAGEMENT
+ */
+const DEFAULT_DATA = {
+    profile: { name: "Ajitesh" },
+    streak: 1,
+    lastLogin: new Date().toDateString(),
+    subjects: ["Physics", "Chemistry", "Botany", "Zoology", "Mock Test"],
+    schedule: [
+        { id: 1, time: "10:00", task: "Wake Up & Freshen Up", subject: "Break", duration: 30, done: false },
+        { id: 2, time: "10:30", task: "Physics: Mechanics Rev", subject: "Physics", duration: 60, done: false },
+        { id: 3, time: "11:30", task: "Question Practice", subject: "Physics", duration: 60, done: false },
+        { id: 4, time: "12:30", task: "Breakfast / Brunch", subject: "Break", duration: 30, done: false },
+        { id: 5, time: "13:00", task: "Chemistry: NCERT Reading", subject: "Chemistry", duration: 90, done: false },
+        { id: 6, time: "14:30", task: "Chem Numerical Practice", subject: "Chemistry", duration: 30, done: false },
+        { id: 7, time: "15:00", task: "Lunch & Rest", subject: "Break", duration: 60, done: false },
+        { id: 8, time: "16:00", task: "Botany: Plant Kingdom", subject: "Botany", duration: 90, done: false },
+        { id: 9, time: "17:30", task: "Evening Tea / Walk", subject: "Break", duration: 30, done: false },
+        { id: 10, time: "18:00", task: "Zoology: Human Physio", subject: "Zoology", duration: 90, done: false },
+        { id: 11, time: "19:30", task: "Backlog / Revision", subject: "Physics", duration: 60, done: false },
+        { id: 12, time: "21:00", task: "Dinner", subject: "Break", duration: 45, done: false },
+        { id: 13, time: "21:45", task: "NCERT Review (Active Recall)", subject: "Botany", duration: 45, done: false }
+    ],
+    deadlines: [
+        { id: 101, title: "Weekly Mock Test", date: getNextSunday() },
+        { id: 102, title: "Complete Mechanics", date: "2026-01-01" }
+    ],
+    // Fake historical data for the chart
+    history: {
+        "Physics": 12, "Chemistry": 10, "Botany": 15, "Zoology": 14
+    }
+};
+
+let data = JSON.parse(localStorage.getItem('neetApp_ajitesh')) || JSON.parse(JSON.stringify(DEFAULT_DATA));
+
+function save() {
+    localStorage.setItem('neetApp_ajitesh', JSON.stringify(data));
+    ui.renderAll();
+}
+
+function getNextSunday() {
+    const d = new Date();
+    d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+    return d.toISOString().split('T')[0];
+}
+
+/**
+ * APP LOGIC
+ */
+const app = {
+    init: () => {
+        // Check streak
+        const today = new Date().toDateString();
+        if (data.lastLogin !== today) {
+            // New day logic could go here (e.g., uncheck boxes)
+            // For now, we just update login
+            // Optional: data.schedule.forEach(s => s.done = false);
+            data.lastLogin = today;
+            save();
+        }
+        
+        document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        ui.renderAll();
+        ui.initChart();
+    },
+
+    toggleTask: (id) => {
+        const item = data.schedule.find(i => i.id === id);
+        if (item) {
+            item.done = !item.done;
+            save();
+        }
+    },
+
+    updateTask: (id, field, value) => {
+        const item = data.schedule.find(i => i.id === id);
+        if (item) {
+            item[field] = value;
+            if(field === 'duration') item[field] = parseInt(value) || 0;
+            save();
+        }
+    },
+
+    addSlot: () => {
+        const lastItem = data.schedule[data.schedule.length - 1];
+        const newId = Date.now();
+        data.schedule.push({
+            id: newId,
+            time: "00:00",
+            task: "New Task",
+            subject: "Physics",
+            duration: 60,
+            done: false
+        });
+        save();
+    },
+
+    addDeadline: () => {
+        const title = document.getElementById('new-deadline-title').value;
+        const date = document.getElementById('new-deadline-date').value;
+        if(title && date) {
+            data.deadlines.push({ id: Date.now(), title, date });
+            ui.toggleModal('deadline-modal');
+            save();
+        }
+    },
+
+    hardReset: () => {
+        if(confirm("Are you sure? This wipes all data.")) {
+            localStorage.removeItem('neetApp_ajitesh');
+            location.reload();
+        }
+    }
+};
+
+/**
+ * UI RENDERER
+ */
+const ui = {
+    renderAll: () => {
+        ui.renderSchedule();
+        ui.renderStats();
+        ui.renderDeadlines();
+        ui.updateChart();
+    },
+
+    renderSchedule: () => {
+        const list = document.getElementById('schedule-list');
+        list.innerHTML = '';
+        
+        // Sort by time roughly
+        // Note: Simple string sort works for 24h format e.g. "10:00", "14:00"
+        
+        data.schedule.forEach(item => {
+            const div = document.createElement('div');
+            div.className = schedule-item ${item.done ? 'done' : ''};
+            div.innerHTML = `
+                <div class="checkbox-wrapper">
+                    <input type="checkbox" ${item.done ? 'checked' : ''} onchange="app.toggleTask(${item.id})">
+                </div>
+                <input type="time" class="time-slot" value="${item.time}" onchange="app.updateTask(${item.id}, 'time', this.value)">
+                <input type="text" class="task-input" value="${item.task}" onchange="app.updateTask(${item.id}, 'task', this.value)">
+                <select class="subject-select" onchange="app.updateTask(${item.id}, 'subject', this.value)">
+                    ${['Break', ...data.subjects].map(sub => <option value="${sub}" ${item.subject === sub ? 'selected' : ''}>${sub}</option>).join('')}
+                </select>
+                <input type="number" class="duration-input" value="${item.duration}" onchange="app.updateTask(${item.id}, 'duration', this.value)" title="Minutes">
+                <span style="font-size:0.8rem; color:#aaa">min</span>
+            `;
+            list.appendChild(div);
+        });
+    },
+
+    renderStats: () => {
+        // Calculate totals based on DONE tasks
+        let totalMins = 0;
+        const subjectMins = {};
+        data.subjects.forEach(s => subjectMins[s] = 0);
+
+        // Find next task
+        const now = new Date();
+        const currentHM = now.getHours() * 60 + now.getMinutes();
+        let nextTask = "All done for today!";
+        let minDiff = 9999;
+
+        data.schedule.forEach(item => {
+            // Stat Calc
+            if(item.done && item.subject !== 'Break') {
+                totalMins += item.duration;
+                if(subjectMins[item.subject] !== undefined) {
+                    subjectMins[item.subject] += item.duration;
+                }
+            }
+
+            // Next Task Logic
+            const [h, m] = item.time.split(':').map(Number);
+            const itemHM = h * 60 + m;
+            if(itemHM > currentHM && (itemHM - currentHM) < minDiff && !item.done) {
+                minDiff = itemHM - currentHM;
+                nextTask = ${item.task} at ${item.time};
+            }
+        });
+
+        // Update DOM
+        document.getElementById('total-hours').innerText = (totalMins / 60).toFixed(1);
+        document.getElementById('streak-count').innerText = data.streak;
+        document.getElementById('next-task-alert').innerText = "Next: " + nextTask;
+
+        // Progress Bars
+        const pContainer = document.getElementById('progress-container');
+        pContainer.innerHTML = '';
+        data.subjects.forEach(sub => {
+            // Assume a daily target of 2 hours per subject for visualization scaling (120 mins)
+            const target = 120; 
+            const current = subjectMins[sub] || 0;
+            const pct = Math.min(100, (current / target) * 100);
+            
+            pContainer.innerHTML += `
+                <div class="progress-row">
+                    <div class="progress-label">
+                        <span>${sub}</span>
+                        <span>${(current/60).toFixed(1)}h</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width: ${pct}%; background-color: var(--primary)"></div>
+                    </div>
+                </div>
+            `;
+        });
+    },
+
+    renderDeadlines: () => {
+        const list = document.getElementById('deadline-list');
+        list.innerHTML = '';
+        data.deadlines.forEach(d => {
+            const diff = Math.ceil((new Date(d.date) - new Date()) / (1000 * 60 * 60 * 24));
+            const div = document.createElement('div');
+            div.className = 'deadline-item';
+            div.innerHTML = `
+                <div style="display:flex; justify-content:space-between;">
+                    <strong>${d.title}</strong>
+                    <span class="deadline-days">${diff} days left</span>
+                </div>
+                <div style="font-size:0.8rem; color:var(--text-light)">Target: ${d.date}</div>
+            `;
+            list.appendChild(div);
+        });
+    },
+
+    toggleModal: (id) => {
+        const el = document.getElementById(id);
+        el.classList.toggle('active');
+    },
+
+    // Chart.js Setup
+    chartInstance: null,
+    initChart: () => {
+        const ctx = document.getElementById('weeklyChart').getContext('2d');
+        ui.chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(data.history),
+                datasets: [{
+                    label: 'Past Week Hours',
+                    data: Object.values(data.history),
+                    backgroundColor: 'rgba(37, 99, 235, 0.5)',
+                    borderColor: 'rgba(37, 99, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: { y: { beginAtZero: true } },
+                plugins: { legend: { display: false } }
+            }
+        });
+    },
+    updateChart: () => {
+        // In a real app, we'd push today's data into history
+        if(ui.chartInstance) {
+            // For demo, just refresh
+            ui.chartInstance.update();
+        }
+    }
+};
+
+/**
+ * TIMER LOGIC
+ */
+const timer = {
+    interval: null,
+    timeLeft: 25 * 60,
+    
+    updateDisplay: () => {
+        const m = Math.floor(timer.timeLeft / 60);
+        const s = timer.timeLeft % 60;
+        document.getElementById('timer-display').innerText = 
+            ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')};
+        document.title = (${m}:${s}) Ajitesh Tracker;
+    },
+
+    start: () => {
+        if(timer.interval) return;
+        timer.interval = setInterval(() => {
+            if(timer.timeLeft > 0) {
+                timer.timeLeft--;
+                timer.updateDisplay();
+            } else {
+                timer.pause();
+                alert("Timer Finished!");
+            }
+        }, 1000);
+    },
+
+    pause: () => {
+        clearInterval(timer.interval);
+        timer.interval = null;
+        document.title = "Ajitesh - NEET Prep Tracker";
+    },
+
+    reset: () => {
+        timer.pause();
+        timer.timeLeft = 25 * 60;
+        timer.updateDisplay();
+    },
+
+    setMode: (mins) => {
+        timer.pause();
+        timer.timeLeft = mins * 60;
+        timer.updateDisplay();
+    }
+};
+
+/**
+ * EXPORT / IMPORT LOGIC
+ */
+const exporter = {
+    downloadJSON: () => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = ajitesh_neet_backup_${new Date().toISOString().split('T')[0]}.json;
+        a.click();
+    },
+
+    downloadCSV: () => {
+        let csv = "Date,Time,Subject,Task,Duration(mins),Done\n";
+        const dateStr = new Date().toISOString().split('T')[0];
+        data.schedule.forEach(row => {
+            csv += ${dateStr},${row.time},${row.subject},"${row.task}",${row.duration},${row.done}\n;
+        });
+        const blob = new Blob([csv], {type: "text/csv"});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = ajitesh_study_log.csv;
+        a.click();
+    },
+
+    importJSON: (input) => {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const loaded = JSON.parse(e.target.result);
+                // Basic validation
+                if (loaded.schedule && loaded.subjects) {
+                    data = loaded;
+                    save();
+                    alert("Data restored successfully!");
+                } else {
+                    alert("Invalid JSON file.");
+                }
+            } catch (err) {
+                alert("Error parsing JSON.");
+            }
+        };
+        reader.readAsText(file);
+    },
+    
+    copySnippet: () => {
+        // Generate a text summary for WhatsApp/Discord
+        let text = *Update: ${new Date().toDateString()}*\n;
+        let total = 0;
+        data.schedule.forEach(s => {
+            if(s.done && s.subject !== 'Break') {
+                text += ✅ ${s.subject}: ${s.task}\n;
+                total += s.duration;
+            }
+        });
+        text += \nTotal Study: ${(total/60).toFixed(1)} Hours;
+        
+        navigator.clipboard.writeText(text).then(() => {
+            alert("Summary copied to clipboard!");
+        });
+    }
+};
+
+// Run App
+app.init();
+
+</script>
+</body>
+</html>
